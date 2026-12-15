@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Status HD</title>
+<meta name="claude:search" content="Alat web untuk menyiapkan foto agar status WhatsApp tetap tajam. Pilih foto, atur mode pas layar dan kualitas, lihat pratinjau 9:16, lalu bagikan ke WhatsApp lewat menu Bagikan. Mirip aplikasi status HD di Play Store.">
+<style>
+:root{--bg:#f3f1ea;--card:#fff;--ink:#17201b;--mute:#5d6b63;--line:#d9d6cb;--acc:#0a7d4f;--acc-ink:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101613;--card:#18211c;--ink:#e8efe9;--mute:#97a59c;--line:#2a372f;--acc:#3ddc97;--acc-ink:#07160e}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:20px 18px 40px}
+h1{font-size:30px;line-height:1.1;margin:8px 0 6px;letter-spacing:-.02em}
+p.sub{margin:0 0 20px;color:var(--mute)}
+.drop{display:block;border:2px dashed var(--line);border-radius:16px;padding:22px;text-align:center;background:var(--card);cursor:pointer}
+.drop:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.stage{display:none;margin-top:18px}
+.stage.on{display:block}
+.frame{aspect-ratio:9/16;max-height:62vh;margin:0 auto;border-radius:18px;overflow:hidden;background:#000;border:1px solid var(--line)}
+canvas,video{width:100%;height:100%;display:block;object-fit:contain}
+.row{margin-top:16px}
+.row b{display:block;margin-bottom:6px;font-weight:600}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:10px 6px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.go{width:100%;margin-top:20px;padding:14px;border:0;border-radius:12px;background:var(--acc);color:var(--acc-ink);font:inherit;font-weight:700;font-size:17px}
+.note{margin-top:12px;font-size:14px;color:var(--mute)}
+.info{margin-top:10px;font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Status HD</h1>
+<p class="sub">Siapkan foto supaya tetap tajam setelah dikompres WhatsApp.</p>
+
+<label class="drop">
+<input id="file" type="file" accept="image/*,video/*">
+<span id="dropText">Pilih foto atau video</span>
+</label>
+
+<section id="photo" class="stage" aria-label="Foto">
+<div class="frame"><canvas id="cv" width="1080" height="1920"></canvas></div>
+<div class="row"><b>Cara mengisi layar</b>
+<div class="seg" id="mode">
+<button type="button" data-m="fit" aria-pressed="true">Pas</button>
+<button type="button" data-m="blur" aria-pressed="false">Latar blur</button>
+<button type="button" data-m="fill" aria-pressed="false">Potong</button>
+</div></div>
+<div class="row"><b>Kualitas: <span id="qv">95</span>%</b>
+<input id="q" type="range" min="80" max="100" value="95"></div>
+<div class="info" id="pinfo"></div>
+<button class="go" id="share" type="button">Bagikan ke WhatsApp</button>
+<p class="note" id="msg">Di menu Bagikan, pilih WhatsApp lalu Status saya.</p>
+</section>
+
+<section id="video" class="stage" aria-label="Video">
+<div class="frame"><video id="vp" controls playsinline></video></div>
+<div class="info" id="vinfo"></div>
+<p class="note">Konversi dan pemotongan video belum ada di preview ini. Foto sudah bisa dicoba.</p>
+</section>
+</main>
+
+<script>
+(function(){
+var W=1080,H=1920,mode="fit",img=null,blob=null;
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+var q=document.getElementById("q"),qv=document.getElementById("qv");
+function mb(n){return (n/1048576).toFixed(2)+" MB"}
+function draw(){
+ if(!img)return;
+ var iw=img.naturalWidth,ih=img.naturalHeight;
+ ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
+ var s;
+ if(mode==="fill"){s=Math.max(W/iw,H/ih)}
+ else{
+  s=Math.min(W/iw,H/ih);
+  if(mode==="blur"){
+   var b=Math.max(W/iw,H/ih);
+   ctx.save();ctx.filter="blur(40px)";
+   ctx.drawImage(img,(W-iw*b)/2,(H-ih*b)/2,iw*b,ih*b);
+   ctx.restore();
+   ctx.fillStyle="rgba(0,0,0,.25)";ctx.fillRect(0,0,W,H);
+  }
+ }
+ ctx.imageSmoothingQuality="high";
+ ctx.drawImage(img,(W-iw*s)/2,(H-ih*s)/2,iw*s,ih*s);
+ cv.toBlob(function(b){
+  blob=b;
+  document.getElementById("pinfo").textContent="Asli "+iw+"×"+ih+" → hasil "+W+"×"+H+", sekitar "+mb(b.size);
+ },"image/jpeg",q.value/100);
+}
+document.getElementById("mode").addEventListener("click",function(e){
+ var m=e.target.getAttribute("data-m");if(!m)return;
+ mode=m;
+ [].forEach.call(this.children,function(b){b.setAttribute("aria-pressed",b===e.target)});
+ draw();
+});
+q.addEventListener("input",function(){qv.textContent=q.value;draw()});
+document.getElementById("file").addEventListener("change",function(e){
+ var f=e.target.files[0];if(!f)return;
+ document.getElementById("dropText").textContent=f.name;
+ document.getElementById("photo").classList.remove("on");
+ document.getElementById("video").classList.remove("on");
+ var url=URL.createObjectURL(f);
+ if(f.type.indexOf("video")===0){
+  var v=document.getElementById("vp");v.src=url;
+  v.onloadedmetadata=function(){
+   document.getElementById("vinfo").textContent=v.videoWidth+"×"+v.videoHeight+", "+Math.round(v.duration)+" detik, "+mb(f.size);
+  };
+  document.getElementById("video").classList.add("on");
+ }else{
+  img=new Image();
+  img.onload=function(){document.getElementById("photo").classList.add("on");draw()};
+  img.src=url;
+ }
+});
+document.getElementById("share").addEventListener("click",function(){
+ var msg=document.getElementById("msg");
+ if(!blob){return}
+ var file=new File([blob],"status-hd.jpg",{type:"image/jpeg"});
+ try{
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   navigator.share({files:[file]}).catch(function(){});
+  }else{
+   msg.textContent="Browser ini tidak mendukung menu Bagikan. Coba buka di Chrome HP.";
+  }
+ }catch(err){msg.textContent="Gagal membuka menu Bagikan. Coba lagi di Chrome HP."}
+});
+})();
+</script>
+</body>
+</html>
